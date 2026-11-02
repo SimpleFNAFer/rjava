@@ -3,9 +3,16 @@ package zerql;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ForkJoinPool;
 import java.util.stream.Collectors;
 
 public final class QueryStatisticsCalculator {
+    private static final int CUSTOM_POOL_PARALLELISM = Math.min(
+            64,
+            Math.max(2, Runtime.getRuntime().availableProcessors() * 2));
+    private static final ForkJoinPool CUSTOM_POOL = new ForkJoinPool(CUSTOM_POOL_PARALLELISM);
+
     private QueryStatisticsCalculator() {
     }
 
@@ -24,9 +31,13 @@ public final class QueryStatisticsCalculator {
     }
 
     public static QueryStatistics standardStream(List<Query> queries) {
+        return standardStream(queries, 0);
+    }
+
+    public static QueryStatistics standardStream(List<Query> queries, long delayNanos) {
         return queries.stream().collect(Collectors.teeing(
                 Collectors.groupingBy(
-                        Query::sourceLanguage,
+                        query -> query.sourceLanguage(delayNanos),
                         () -> new EnumMap<>(QueryLanguage.class),
                         Collectors.counting()),
                 Collectors.teeing(
@@ -40,6 +51,29 @@ public final class QueryStatisticsCalculator {
                         totals.totalTextLength(),
                         languageCounts,
                         totals.highPriorityQueryCount())));
+    }
+
+    public static QueryStatistics parallelStream(List<Query> queries, long delayNanos) {
+        return queries.parallelStream().collect(Collectors.teeing(
+                Collectors.groupingByConcurrent(
+                        query -> query.sourceLanguage(delayNanos),
+                        ConcurrentHashMap::new,
+                        Collectors.counting()),
+                Collectors.teeing(
+                        Collectors.summingLong(query -> query.text().length()),
+                        Collectors.filtering(
+                                query -> query.metadata().priority() >= 4,
+                                Collectors.counting()),
+                        QueryTotals::new),
+                (languageCounts, totals) -> createStatistics(
+                        queries.size(),
+                        totals.totalTextLength(),
+                        languageCounts,
+                        totals.highPriorityQueryCount())));
+    }
+
+    public static QueryStatistics customPoolStream(List<Query> queries, long delayNanos) {
+        return CUSTOM_POOL.submit(() -> parallelStream(queries, delayNanos)).join();
     }
 
     public static QueryStatistics customStream(List<Query> queries) {

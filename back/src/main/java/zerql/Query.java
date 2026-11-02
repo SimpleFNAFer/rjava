@@ -2,6 +2,7 @@ package zerql;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public final class Query {
     private final long id;
@@ -58,6 +59,21 @@ public final class Query {
     }
 
     public QueryLanguage sourceLanguage() {
+        return sourceLanguage(0);
+    }
+
+    public QueryLanguage sourceLanguage(long delayNanos) {
+        if (delayNanos < 0) {
+            throw new IllegalArgumentException("Delay must not be negative");
+        }
+        if (delayNanos > 0) {
+            try {
+                TimeUnit.NANOSECONDS.sleep(delayNanos);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Query loading was interrupted", exception);
+            }
+        }
         return sourceLanguage;
     }
 
