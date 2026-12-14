@@ -26,6 +26,13 @@ public final class QueryGenerator {
         return queries;
     }
 
+    public static Query generateOne(long id, long seed) {
+        if (id < 1) {
+            throw new IllegalArgumentException("Id must be positive");
+        }
+        return createQuery(id, new Random(seed));
+    }
+
     private static Query createQuery(long id, Random random) {
         QueryLanguage language = LANGUAGES[random.nextInt(LANGUAGES.length)];
         QueryLanguage targetLanguage = LANGUAGES[random.nextInt(LANGUAGES.length)];

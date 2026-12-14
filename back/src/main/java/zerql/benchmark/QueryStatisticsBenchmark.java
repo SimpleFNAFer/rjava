@@ -18,6 +18,7 @@ import zerql.Query;
 import zerql.QueryGenerator;
 import zerql.QueryStatistics;
 import zerql.QueryStatisticsCalculator;
+import zerql.ReactiveQueryStatisticsCalculator;
 
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
@@ -52,5 +53,10 @@ public class QueryStatisticsBenchmark {
     @Benchmark
     public QueryStatistics customForkJoinPool() {
         return QueryStatisticsCalculator.customPoolStream(queries, delayNanos);
+    }
+
+    @Benchmark
+    public QueryStatistics reactiveObservable() {
+        return ReactiveQueryStatisticsCalculator.observable(queries, delayNanos).blockingGet();
     }
 }
